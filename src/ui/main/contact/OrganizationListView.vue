@@ -44,6 +44,8 @@ export default {
         }
     },
     mounted() {
+        // 启动时已经请求过的话这里直接复用；组织结构服务没登录好时补一次
+        store.loadOrganizationRobots();
         organizationServerApi.getRootOrganization()
             .then(orgs => {
                 this.rootOrganizations = orgs;

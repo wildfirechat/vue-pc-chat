@@ -8,7 +8,15 @@
             </div>
             <template v-if="showOrganization && orgServiceAvailable">
                 <div class="pick-category-container">
-                    <CheckableOrganizationTreeView :search-query="filterQuery"/>
+                    <!-- 组织架构保持原有布局，不做折叠改动；选人界面只额外增加机器人分组 -->
+                    <CheckableOrganizationTreeView :search-query="filterQuery"
+                                                   @depth-change="insideOrganization = $event > 1"/>
+
+                    <!-- 机器人：位于组织架构下面、联系人上面；和联系人一样点击展开，默认收起 -->
+                    <RobotPickEntry :visible="!insideOrganization"
+                                    :search-query="filterQuery"
+                                    :initial-checked-users="initialCheckedUsers"
+                                    :uncheckable-users="uncheckableUsers"/>
 
                     <div class="contact-category-section">
                         <div @click="toggleContactSection" class="category-item-container">
@@ -83,6 +91,7 @@
 import store from "../../../store";
 import CheckableUserListView from "../user/CheckableUserListView.vue";
 import CheckableOrganizationTreeView from "./CheckableOrganizationTreeView.vue";
+import RobotPickEntry from "./RobotPickEntry.vue";
 import Config from "../../../config";
 import organizationServerApi from "../../../api/organizationServerApi";
 import UserInfo from "../../../wfc/model/userInfo";
@@ -133,6 +142,8 @@ export default {
             sharedPickState: store.state.pick,
             filterQuery: '',
             expandContactSection: true,
+            // 是否已经进到某个组织内部：组织内部不显示机器人入口
+            insideOrganization: false,
             defaultOrganizationPortraitUrl: Config.DEFAULT_DEPARTMENT_PORTRAIT_URL,
             orgServiceAvailable: organizationServerApi.isServiceAvailable,
         }
@@ -229,7 +240,7 @@ export default {
         }
     },
 
-    components: {CheckableOrganizationTreeView, CheckableUserListView},
+    components: {RobotPickEntry, CheckableOrganizationTreeView, CheckableUserListView},
 }
 </script>
 

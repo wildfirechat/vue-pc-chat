@@ -34,7 +34,7 @@
                         alt=""
                     />
                 </div>
-                <nav class="menu">
+                <nav class="menu" :class="{ 'menu-with-label': showIconLabel }">
                     <ul>
                         <li>
                             <div class="i-button-wrapper" @click="go2Conversation">
@@ -199,6 +199,8 @@ var avenginkitSetuped = false;
 export default {
     data() {
         return {
+            // 左侧导航栏是否在图标下显示文字，由 Config.SHOW_SIDEBAR_ICON_LABEL 控制，默认关闭
+            showIconLabel: Config.SHOW_SIDEBAR_ICON_LABEL,
             sharedContactState: store.state.contact,
             sharedMiscState: store.state.misc,
             shareConversationState: store.state.conversation,
@@ -602,13 +604,20 @@ export default {
     line-height: 1;
 }
 
+/* 图标下带文字时，单个菜单项高度略增、间距收紧，保证图标+文字的占位不超出原来的视觉高度 */
+.menu.menu-with-label ul li {
+    margin: 4px 8px;
+    height: calc(48px * var(--layout-scale-cap));
+    line-height: 1;
+}
+
 .menu ul li:last-of-type {
     margin-top: auto;
     margin-bottom: 20px;
 }
 
 /* 图标 + 文字作为一个整体，图标在上、文字在下；高度与改造前单个菜单项占位一致 */
-.menu .i-button-wrapper {
+.menu.menu-with-label .i-button-wrapper {
     width: 100%;
     height: 100%;
     justify-content: center;
@@ -616,12 +625,16 @@ export default {
     cursor: pointer;
 }
 
-.menu .i-button-wrapper i {
+.menu.menu-with-label .i-button-wrapper i {
     display: block;
     line-height: 1;
 }
 
 .menu .menu-label {
+    display: none;
+}
+
+.menu.menu-with-label .menu-label {
     display: block;
     width: 100%;
     overflow: hidden;
