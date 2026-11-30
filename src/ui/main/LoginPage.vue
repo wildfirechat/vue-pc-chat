@@ -1,12 +1,7 @@
 <template>
     <div>
         <div class="login-container" :class="{'web-login-container': !sharedMiscState.isElectron}">
-            <ElectronWindowsControlButtonView style="position: absolute; top: 0; right: 0"
-                                              :maximizable="false"
-                                              :ohos="sharedMiscState.isOhos"
-                                              v-if="sharedMiscState.isElectronWindowsOrLinux || sharedMiscState.isOhos"/>
-
-            <div class="drag-area"/>
+            <div v-if="sharedMiscState.isElectron" class="drag-area"/>
             <div v-if="loginType === 0" class="qrcode-login-container">
                 <div class="qr-container" @click="regenerateQrCode">
                     <p v-if="qrCode === 'error'">生成二维码失败，点击重试<br>开发者请打开控制台查看日志</p>
@@ -86,6 +81,10 @@
             </div>
 
             <p v-if="isElectronDev" class="diagnose" @click="diagnose">诊断</p>
+            <ElectronWindowsControlButtonView style="position: fixed; top: 0; right: 0; z-index: 2"
+                                              :maximizable="false"
+                                              :ohos="sharedMiscState.isOhos"
+                                              v-if="sharedMiscState.isElectronWindowsOrLinux || sharedMiscState.isOhos"/>
         </div>
 
         <div v-if="showDiagnoseOverlay" class="diagnose-overlay">
@@ -669,18 +668,22 @@ export default {
 
 <style lang="css" scoped>
 .login-container {
+    position: relative;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    width: 380px;
-    height: 500px;
+    width: 100%;
+    height: 100%;
     margin: auto;
     background: var(--background-primary);
-    border-radius: var(--radius-lg);
+    -webkit-app-region: drag;
 }
 
 .web-login-container {
+    width: 380px;
+    height: 500px;
+    border-radius: var(--radius-lg);
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.08),
                 0 10px 20px rgba(0, 0, 0, 0.04);
     border: 1px solid rgba(0, 0, 0, 0.02);
@@ -777,9 +780,9 @@ export default {
     position: absolute;
     top: 0;
     left: 0;
-    right: 150px;
-    height: 60px;
-    z-index: -1;
+    right: 0;
+    height: 36px;
+    background: var(--background-primary);
     -webkit-app-region: drag;
 }
 
