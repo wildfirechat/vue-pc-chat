@@ -354,10 +354,11 @@ export default {
             return wfc.isMyFriend(userId);
         },
         // 是否显示「添加」：只要还不是好友就显示，机器人（type != 0）也一样；
-        // 自己和文件传输助手没有加好友的意义，排除掉
+        // 自己、文件传输助手、admin 没有加好友的意义，排除掉
         canAddFriend(user) {
             return !!user
                 && user.uid !== Config.FILE_HELPER_ID
+                && user.uid !== Config.ADMIN_USER_ID
                 && user.uid !== wfc.getUserId()
                 && !this.isFriend(user.uid);
         },
@@ -596,12 +597,13 @@ export default {
             this.shouldShowAllOrgEmployee = true;
         },
 
-        // 组织结构里的人也能加好友：还不是好友才显示「添加」（排除自己和文件传输助手）
+        // 组织结构里的人也能加好友：还不是好友才显示「添加」（排除自己、文件传输助手、admin）
         canAddEmployee(employee) {
             const uid = employee && (employee.employeeId || employee.id);
             return !!uid
                 && uid !== wfc.getUserId()
                 && uid !== Config.FILE_HELPER_ID
+                && uid !== Config.ADMIN_USER_ID
                 && !this.isFriend(uid);
         },
         addEmployee(employee) {

@@ -1169,6 +1169,7 @@ export default {
             let info = this.sharedConversationState.currentConversationInfo;
             if (info && info.conversation.type === ConversationType.Single
                 && info.conversation.target !== Config.FILE_HELPER_ID
+                && info.conversation.target !== Config.ADMIN_USER_ID
                 && info.conversation._target
                 && info.conversation._target.type === 0) {
                 return info.conversation.target;
@@ -1177,7 +1178,9 @@ export default {
         },
         targetUserOnlineStateDesc() {
             let info = this.sharedConversationState.currentConversationInfo;
-            if (info.conversation.type === ConversationType.Single && info.conversation.target !== Config.FILE_HELPER_ID) {
+            if (info.conversation.type === ConversationType.Single
+                && info.conversation.target !== Config.FILE_HELPER_ID
+                && info.conversation.target !== Config.ADMIN_USER_ID) {
                 if (this.shouldShowAddFriendHint(info.conversation.target)) {
                     return '你们还不是好友，点击添加好友';
                 }

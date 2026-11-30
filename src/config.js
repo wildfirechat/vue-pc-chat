@@ -170,6 +170,9 @@ export default class Config {
     // 不需要文件传输助手时，可以配置为 null
     static FILE_HELPER_ID = 'wfc_file_transfer';
 
+    // 系统管理员账号 ID
+    static ADMIN_USER_ID = 'admin';
+
     /**
      * 允许重新编辑多长时间内的撤回消息，单位是秒
      */

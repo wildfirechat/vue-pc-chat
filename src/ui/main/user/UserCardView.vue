@@ -23,7 +23,7 @@
                 <p v-if="userInfo.friendAlias" class="info-line single-line">昵称：{{ userInfo.displayName }}</p>
                 <p class="info-line single-line">{{ $t('common.wfc_id') + '：' + userInfo.name }}</p>
             </div>
-            <div v-if="!isFileHelper" class="more-wrapper">
+            <div v-if="!isBuiltinAccount" class="more-wrapper">
                 <i class="more-button icon-ion-android-more-horizontal" @click.stop="toggleMoreMenu"></i>
                 <ul v-if="showMoreMenu" class="popup-menu more-menu" @click.stop>
                     <li @click="shareUserCard">{{ $t('misc.share_to_friend') }}</li>
@@ -89,11 +89,11 @@
                 <i class="icon-ion-ios-chatbubble-outline"></i>
                 <span>发消息</span>
             </div>
-            <div class="action-item" v-if="!isSelf && !isFileHelper" @click="startAudioCall">
+            <div class="action-item" v-if="!isSelf && !isBuiltinAccount" @click="startAudioCall">
                 <i class="icon-ion-ios-telephone-outline"></i>
                 <span>语音通话</span>
             </div>
-            <div class="action-item" v-if="!isSelf && !isFileHelper" @click="startVideoCall">
+            <div class="action-item" v-if="!isSelf && !isBuiltinAccount" @click="startVideoCall">
                 <i class="icon-ion-ios-videocam-outline"></i>
                 <span>视频通话</span>
             </div>
@@ -209,7 +209,7 @@ export default {
          * 老服务端的组织关系没有 bottom 标记时，退回员工资料里的主部门。
          */
         async loadDepartment() {
-            if (this.isFileHelper || !organizationServerApi.isServiceAvailable) {
+            if (this.isBuiltinAccount || !organizationServerApi.isServiceAvailable) {
                 return;
             }
             try {
@@ -459,29 +459,32 @@ export default {
 
     computed: {
         isNormalUser() {
-            return this.userInfo.type === 0 && !this.isFileHelper;
+            return this.userInfo.type === 0 && !this.isBuiltinAccount;
         },
         // 好友判断只看关系本身：机器人（type != 0）也可以是好友
         isFriend() {
             return wfc.getUserId() === this.userInfo.uid || wfc.isMyFriend(this.userInfo.uid);
         },
         // 是否显示「添加好友」：只要还不是好友就显示，机器人也一样；
-        // 文件传输助手是服务端内置账号，不显示
+        // 文件传输助手与 admin 是服务端内置账号，不显示
         canAddFriend() {
-            return !this.isFileHelper && !this.isFriend && this.sameOrgChecked && !this.isSameOrganization;
+            return !this.isBuiltinAccount && !this.isFriend && this.sameOrgChecked && !this.isSameOrganization;
         },
         isSelf() {
             return this.userInfo.uid === wfc.getUserId();
         },
-        // 文件传输助手是服务端内置机器人：不查好友/组织，动作区只留发消息（对齐 wf-enterprise-chat 9a5a67b0）
+        // 文件传输助手与 admin 是服务端内置账号：不查好友/组织，动作区只留发消息（对齐 wf-enterprise-chat 9a5a67b0）
         isFileHelper() {
             return this.userInfo.uid === Config.FILE_HELPER_ID;
         },
+        isBuiltinAccount() {
+            return this.isFileHelper || this.userInfo.uid === Config.ADMIN_USER_ID;
+        },
         showAliasRow() {
-            return this.isFriend && !this.isFileHelper;
+            return this.isFriend && !this.isBuiltinAccount;
         },
         showCommonGroupsRow() {
-            return !this.isSelf && !this.isFileHelper;
+            return !this.isSelf && !this.isBuiltinAccount;
         },
         displayCommonGroupsRow() {
             return this.showCommonGroupsRow
