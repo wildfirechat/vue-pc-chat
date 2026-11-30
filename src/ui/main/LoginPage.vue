@@ -5,7 +5,7 @@
             <div v-if="loginType === 0" class="qrcode-login-container">
                 <div class="qr-container" @click="regenerateQrCode">
                     <p v-if="qrCode === 'error'">生成二维码失败，点击重试<br>开发者请打开控制台查看日志</p>
-                    <img v-else-if="qrCode" v-bind:src="qrCode" alt="">
+                    <img v-else-if="qrCode" v-bind:src="qrCode" draggable="false" alt="">
                     <p v-else>{{ $t('misc.gen_qr_code') }}</p>
                     <ClipLoader v-if="loginStatus === 4" class="loading" :color="'white'" :height="'80px'" :width="'80px'"/>
                 </div>
@@ -46,7 +46,7 @@
             </div>
             <div v-else-if="loginType === 1" class="login-form-container">
                 <!--            密码登录-->
-                <img class="logo" :src="require(`@/assets/images/icon.png`)" alt="">
+                <img class="logo" draggable="false" :src="require(`@/assets/images/icon.png`)" alt="">
                 <p class="title">密码登录</p>
                 <div class="item">
                     <input v-model.trim="mobile" class="text-input" type="number" placeholder="请输入手机号" @keydown.enter="focusPassword">
@@ -63,7 +63,7 @@
             </div>
             <div v-else class="login-form-container">
                 <!--            验证码登录-->
-                <img class="logo" :src="require(`@/assets/images/icon.png`)" alt="">
+                <img class="logo" draggable="false" :src="require(`@/assets/images/icon.png`)" alt="">
                 <p class="title">验证码登录</p>
                 <div class="item">
                     <input v-model.trim="mobile" class="text-input" type="number" placeholder="请输入手机号">
@@ -698,6 +698,7 @@ export default {
     justify-content: center;
     align-items: center;
     font-size: var(--font-size-base);
+    -webkit-app-region: no-drag;
 }
 
 .qr-container img {
@@ -705,6 +706,9 @@ export default {
     height: 250px;
     border-radius: var(--default-portrait-border-radius);
     object-fit: cover;
+    -webkit-user-drag: none;
+    user-select: none;
+    -webkit-app-region: no-drag;
 }
 
 .qr-container .loading {
@@ -875,6 +879,8 @@ input::-webkit-inner-spin-button {
 .logo {
     width: 160px;
     height: 160px;
+    -webkit-user-drag: none;
+    user-select: none;
 }
 
 .diagnose {
