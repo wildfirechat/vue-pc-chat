@@ -87,6 +87,12 @@
     margin: 0;
     padding: 0;
     box-sizing: border-box;
+}
+
+/* 水印浮层（#wf-watermark）覆盖窗口大部分区域且 pointer-events: none，不能设置 no-drag，
+   否则会擦除下层侧边栏等区域的 -webkit-app-region: drag，导致空白处无法拖动窗口。
+   用 :where() 保持 0 优先级，与原来的 * 一致，避免覆盖各组件的 drag 样式。 */
+*:where(:not(#wf-watermark)) {
     -webkit-app-region: no-drag;
 }
 

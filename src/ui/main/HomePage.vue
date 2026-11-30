@@ -589,13 +589,14 @@ export default {
 
 .menu {
     flex: 1;
+    -webkit-app-region: drag;
 }
 
 .menu ul {
     height: 100%;
     display: flex;
     flex-direction: column;
-    -webkit-app-region: drag
+    -webkit-app-region: drag;
 }
 
 .menu ul li {
