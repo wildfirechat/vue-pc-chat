@@ -4,6 +4,10 @@
 升级参照 `electron45` 分支已完成的实践，**只迁移与桌面运行时升级相关的内容**
 （不包含该分支上的 DSH / 邮件 / 打包裁剪等业务改动）。
 
+当前分支 `master-electron45` 是从 `master` 遴选（cherry-pick）上述升级提交得到的，
+代码主体与 `poc/aiwork` 分支的升级一致；因为 master 的登录页拖拽布局更新过，
+`LoginPage.vue` 的适配方式与 poc 分支不同，见第 3 节。
+
 ## 目标与版本
 
 | 项 | 版本 |
@@ -60,11 +64,17 @@ Chromium 156（Electron 44+）起 `app-region` 变为**继承属性**，且根�
 当成覆盖整个窗口的 no-drag 区域。原来 `global.css` 里 `* { -webkit-app-region: no-drag }`
 会让 Electron 算出 0 个可拖拽矩形，登录页/主界面拖不动窗口。
 
-- `src/style/global.css`：去掉全局 `*` 上的 no-drag；改为只对可交互元素
+- `src/style/global.css`：去掉全局 `*` 上的 no-drag（本分支基于 master，原来是
+  `*:where(:not(#wf-watermark)) { -webkit-app-region: no-drag }`）；改为只对可交互元素
   （`button/input/textarea/select/a/img/[contenteditable]/[role=button]/.i-button-wrapper`）
   显式声明 no-drag；新增 Windows/Linux 下禁用「会话标题栏/空会话」全宽拖拽的规则。
-- `src/ui/main/LoginPage.vue`：顶部拖拽条 `z-index` 从 -1 改为 1（负值会被父级背景盖住，
-  实际不存在拖拽区域）。
+  水印浮层 `#wf-watermark` 是 `pointer-events:none` 且不再声明 app-region，
+  不会像原来那样擦掉下层拖拽区。
+- `src/ui/main/LoginPage.vue`：本分支登录页整块 `.login-container` 是拖拽容器，Electron 44+
+  子元素会继承 drag，因此给可点击的 `.qr-container` / `.tip`（切换登录方式、注册）/
+  `.diagnose`（开发诊断）和二维码图片显式补 `app-region: no-drag`，`.drag-area` 补标准
+  `app-region: drag`。（poc/aiwork 分支的旧版布局对应的是「顶部拖拽条 z-index:-1 收不到
+  命中」的修法，两个分支不完全相同。）
 - `src/ui/main/HomePage.vue`：侧边栏整体 drag 后，`.i-button-wrapper` 显式 no-drag，否则
   侧边栏按钮点击会被窗口拖动吃掉。
 - `src/ui/main/conversation/ConversationView.vue`：空会话区域、会话标题栏可拖拽窗口，
