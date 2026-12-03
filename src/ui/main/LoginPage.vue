@@ -779,8 +779,11 @@ export default {
     left: 0;
     right: 150px;
     height: 60px;
-    z-index: -1;
+    /* z-index 必须为正：负值会被父级背景盖住，收不到命中也就不存在拖拽区域
+       （Electron 44+ 的 app-region 级联变化后，这里曾经是 -1，登录页完全拖不动）。 */
+    z-index: 1;
     -webkit-app-region: drag;
+    app-region: drag;
 }
 
 .switch-login-type-container {

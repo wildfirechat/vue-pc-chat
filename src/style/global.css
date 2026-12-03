@@ -87,7 +87,33 @@
     margin: 0;
     padding: 0;
     box-sizing: border-box;
+}
+
+/*
+ * app-region 从 Chromium 156（Electron 44+）起按“继承”级联，并且 html/body 上
+ * 的 no-drag 会被当成覆盖整个窗口的 no-drag 区域，从 drag 区域里被扣掉：
+ * 之前 `* { app-region: no-drag }` 会让 Electron 计算出的可拖拽区域变成 0 个
+ * 矩形（ELECTRON_DEBUG_DRAGGABLE_REGIONS 日志可见 "1 drag, N no-drag → 0 rect(s)"），
+ * 于是登录页顶部、主界面侧边栏/标题栏都拖不动窗口。
+ *
+ * 现在不要在根节点声明默认值：没有声明 app-region 的元素天生不可拖拽；
+ * drag 容器声明 drag，其子元素继承 drag；需要点击的元素显式 no-drag（见下）。
+ */
+
+/* 这些元素需要点击，必须显式 no-drag（否则会从 drag 容器继承 drag，点击被窗口拖动吃掉） */
+button,
+input,
+textarea,
+select,
+a,
+img,
+[contenteditable="true"],
+[role="button"],
+/* 应用内大量“自绘按钮”是 div.i-button-wrapper，放在 drag 容器（侧边栏、标题栏、
+   搜索栏）里必须显式 no-drag，否则点击会被窗口拖动吃掉。 */
+.i-button-wrapper {
     -webkit-app-region: no-drag;
+    app-region: no-drag;
 }
 
 ::-webkit-scrollbar {
@@ -552,3 +578,16 @@ img.group-avatar {
     font-size: var(--font-size-lg);
     color: var(--text-tertiary);
 }
+
+/* Windows/Linux：自绘窗口按钮在右上角；这些全宽拖拽容器会盖住按钮区域，
+   app-region drag 优先于 DOM 点击，按钮会点不动。只在 Windows/Linux 禁用
+   这些新增的全宽拖拽（窗口仍可通过侧边栏/顶部拖拽带拖动），macOS 保持全宽拖拽。
+   背景：Electron 44+（Chromium 156）app-region 改为继承级联，见文件顶部注释。 */
+html[data-platform="win32"] .conversation-container header,
+html[data-platform="linux"] .conversation-container header,
+html[data-platform="win32"] .conversation-empty-container,
+html[data-platform="linux"] .conversation-empty-container {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+

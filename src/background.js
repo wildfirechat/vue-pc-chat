@@ -19,8 +19,10 @@ import {
     desktopCapturer,
     webContents,
     systemPreferences,
-    autoUpdater as nativeAutoUpdater
+    autoUpdater as nativeAutoUpdater,
+    net
 } from 'electron';
+import { pathToFileURL } from 'url';
 import Screenshots from "electron-screenshots";
 import windowStateKeeper from 'electron-window-state';
 import i18n from 'i18n';
@@ -53,7 +55,13 @@ crashReporter.start({
 // Scheme must be registered before the app is ready
 protocol.registerSchemesAsPrivileged([
     // supportFetchAPI：内置贴纸包（public/stickers/）通过 fetch 读取
-    {scheme: 'app', privileges: {secure: true, standard: true, bypassCSP: true, supportFetchAPI: true}}
+    // corsEnabled/stream：Electron 25+ 的 protocol.handle 响应默认不带 CORS 头，
+    // 字体等子资源会被 “Cross origin requests are only supported for ...” 拦截。
+    {scheme: 'app', privileges: {secure: true, standard: true, bypassCSP: true, supportFetchAPI: true, corsEnabled: true, stream: true}},
+    // local-resource：本地文件（图片/音视频）直读。迁移到 protocol.handle 后，未登记的
+    // 自定义 scheme 加载 <audio>/<video> 会报 MediaError 4（不支持），也不支持 fetch/Range，
+    // 这里显式登记权限（保持非 standard，避免 Windows 盘符路径被 URL 规范化破坏）。
+    {scheme: 'local-resource', privileges: {secure: true, supportFetchAPI: true, corsEnabled: true, stream: true}}
 ])
 
 const isDevelopment = process.env.NODE_ENV !== 'production'
@@ -780,7 +788,6 @@ const createMainWindow = async () => {
             scrollBounce: false,
             nodeIntegration: true,
             contextIsolation: false,
-            nativeWindowOpen: true,
             webSecurity: false,
             webviewTag: true,
             zoomFactor: 1.0
@@ -1347,10 +1354,8 @@ const createMainWindow = async () => {
     })
 
     ipcMain.handle('getMediaSourceId', (event, args) => {
+        // BrowserWindow.fromBrowserView 在新版本已移除；webview 内的采集请求回退到主窗口。
         let senderWindow = BrowserWindow.fromWebContents(event.sender); // BrowserWindow or null
-        if(!senderWindow){
-            senderWindow = BrowserWindow.fromBrowserView(event.sender.hostWebContents)
-        }
         senderWindow = senderWindow ? senderWindow : mainWindow;
         return senderWindow.getMediaSourceId();
     });
@@ -1475,7 +1480,6 @@ function createWindow(url, w, h, mw, mh, resizable = true, maximizable = true, s
             // titleBarStyle: 'customButtonsOnHover',
             webPreferences: {
                 scrollBounce: false,
-                nativeWindowOpen: true,
                 nodeIntegration: true,
                 contextIsolation: false,
                 webviewTag: true,
@@ -1564,21 +1568,36 @@ app.on('will-finish-launching', () => {
     app.setAppUserModelId(pkg.appId)
 })
 
+/** 给本地文件响应补 CORS 头：app:// 页面跨源加载图片/音视频/字体需要。 */
+async function withCorsHeaders(response) {
+    try {
+        const headers = new Headers(response.headers);
+        headers.set('Access-Control-Allow-Origin', '*');
+        return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    } catch (e) {
+        return response;
+    }
+}
+
 function registerLocalResourceProtocol() {
-    protocol.registerFileProtocol('local-resource', (request, callback) => {
-        const url = request.url.replace(/^local-resource:\/\//, '')
+    // Electron 25+ 用 protocol.handle 取代了 registerFileProtocol。
+    // 交给 net.fetch(file://) 读取本地文件，保留流式/ Range 支持（音视频拖动）。
+    protocol.handle('local-resource', (request) => {
+        const url = request.url.replace(/^local-resource:\/\//, '');
         // Decode URL to prevent errors when loading filenames with UTF-8 chars or chars like "#"
         const decodedUrl = decodeURI(url) // Needed in case URL contains spaces
         try {
-            return callback(decodedUrl)
+            return net.fetch(pathToFileURL(decodedUrl).toString(), { bypassCustomProtocolHandlers: true })
+                .then(withCorsHeaders);
         } catch (error) {
-            console.error('ERROR: registerLocalResourceProtocol: Could not get file path:', error)
+            console.error('ERROR: registerLocalResourceProtocol: Could not get file path:', error);
+            return new Response('not found', { status: 404 });
         }
-    })
+    });
 
-    protocol.registerFileProtocol('file', (request, callback) => {
-        const pathname = decodeURIComponent(request.url.replace('file:///', ''));
-        callback(pathname);
+    protocol.handle('file', (request) => {
+        // bypassCustomProtocolHandlers 防止再次进入本处理器造成递归。
+        return net.fetch(request.url, { bypassCustomProtocolHandlers: true }).then(withCorsHeaders);
     });
 }
 
@@ -2008,4 +2027,4 @@ ipcMain.handle('create-voip-window', async (event, windowOptions) => {
 });
 
 import './remote.js'
-import * as os from 'node:os';
+import * as os from 'os';

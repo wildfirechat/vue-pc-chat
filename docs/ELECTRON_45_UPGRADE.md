@@ -1,0 +1,137 @@
+# Electron 22 → 45 升级记录
+
+本文件记录把本仓库桌面端从 Electron 22 升级到 Electron 45 的改动与验证情况。
+升级参照 `electron45` 分支已完成的实践，**只迁移与桌面运行时升级相关的内容**
+（不包含该分支上的 DSH / 邮件 / 打包裁剪等业务改动）。
+
+## 目标与版本
+
+| 项 | 版本 |
+|---|---|
+| Electron | 45.3.4（Chromium 156 / Node 24） |
+| electron-builder | 26.18.0 |
+| 开发/构建 Node | 22.23.3（electron@45 的 engines 要求 `>=22.12`，无需升级） |
+| 构建 webpack | 5.91.0（与 vue-cli 插件统一），terser-webpack-plugin 5.6.1 |
+| @achrinza/node-ipc | 9.2.10（override，避免 Node 22 下 EBADENGINE 警告） |
+
+## 代码迁移
+
+### 1. 自定义协议：旧 API → `protocol.handle`
+
+Electron 25+ 弃用并移除 `registerFileProtocol` / `registerBufferProtocol` 等旧协议 API。
+
+- `src/createProtocol.js`：`app://` 静态资源改用 `protocol.handle` +
+  `net.fetch(pathToFileURL(file), {bypassCustomProtocolHandlers: true})`，保留流式/Range。
+- `src/background.js`：`local-resource://` 与 `file://` 同样迁移到 `protocol.handle`；
+  响应统一补 `Access-Control-Allow-Origin: *`（`withCorsHeaders`），否则 Electron 45 下
+  字体、媒体等子资源会被 CORS 拦截。
+- `protocol.registerSchemesAsPrivileged` 的 `app` scheme 增加
+  `corsEnabled / supportFetchAPI / stream` 权限；`supportFetchAPI` 原本已有（贴纸包 fetch）。
+- **额外修复（实测发现，参考分支未覆盖）**：`local-resource` scheme 也要在
+  `registerSchemesAsPrivileged` 里登记（`secure / supportFetchAPI / corsEnabled / stream`）。
+  迁移到 `protocol.handle` 后，未登记权限的自定义 scheme 加载 `<audio>/<video>` 会直接报
+  `MediaError 4（MEDIA_ERR_SRC_NOT_SUPPORTED）`：本地视频发缩略图、本地媒体播放都会失败
+  （图片 `<img>` 不受影响，所以容易漏测）。登记后图片、音频、视频均正常（已用
+  打包产物 + CDP 实测）。保持非 `standard`，避免 Windows 盘符路径被 URL 规范化破坏。
+
+### 2. 移除/调整已废弃的 API
+
+- 删除 `webPreferences.nativeWindowOpen`（Electron 22 起该选项已无效，45 不再接受）。
+- `getMediaSourceId` IPC 中删除 `BrowserWindow.fromBrowserView` 兜底（该 API 已不适用于
+  新版本；主窗口/窗口级采集回退到主窗口即可）。
+- 主进程 `import * as os from 'node:os'` 改回 `import * as os from 'os'`
+  （主进程由 webpack 5 编译，`node:` 前缀会干扰解析）。
+
+### 3. 窗口拖拽区域（Chromium 156 的 app-region 级联变化）
+
+Chromium 156（Electron 44+）起 `app-region` 变为**继承属性**，且根节点上的 no-drag 会被
+当成覆盖整个窗口的 no-drag 区域。原来 `global.css` 里 `* { -webkit-app-region: no-drag }`
+会让 Electron 算出 0 个可拖拽矩形，登录页/主界面拖不动窗口。
+
+- `src/style/global.css`：去掉全局 `*` 上的 no-drag；改为只对可交互元素
+  （`button/input/textarea/select/a/img/[contenteditable]/[role=button]/.i-button-wrapper`）
+  显式声明 no-drag；新增 Windows/Linux 下禁用「会话标题栏/空会话」全宽拖拽的规则。
+- `src/ui/main/LoginPage.vue`：顶部拖拽条 `z-index` 从 -1 改为 1（负值会被父级背景盖住，
+  实际不存在拖拽区域）。
+- `src/ui/main/HomePage.vue`：侧边栏整体 drag 后，`.i-button-wrapper` 显式 no-drag，否则
+  侧边栏按钮点击会被窗口拖动吃掉。
+- `src/ui/main/conversation/ConversationView.vue`：空会话区域、会话标题栏可拖拽窗口，
+  标题/在线状态/操作按钮显式 no-drag；Windows/Linux 上按平台规则关闭全宽拖拽，
+  避免盖住右上角自绘的最小化/最大化/关闭按钮。
+- `src/App.vue`：Electron 下给 `<html>` 设置 `data-platform`，供上面的平台区分规则使用。
+- `src/ui/main/search/SearchResultView.vue`：搜索结果浮层挂在拖拽容器（搜索框）下面，
+  显式 no-drag，避免继承 drag 后搜索结果点不动（这是本次升级额外发现的点）。
+
+### 4. 构建链
+
+- `devDependencies` 增加 `electron-builder@^26.18.0`、`terser-webpack-plugin@^5.3.10`，
+  Electron 升到 `^45.3.4`。
+- `overrides` 固定 `electron-builder / webpack(5.91.0) / terser-webpack-plugin /
+  @achrinza/node-ipc(9.2.10)`，避免 `@matthijsburgh/vue-cli-plugin-electron-builder`
+  自带的 webpack 4 与根 webpack 5 混用导致
+  `The 'compilation' argument must be an instance of Compilation`。
+- `marswrapper.node` 是 N-API 原生模块，无需按新 Electron 重编；
+  `electron-clipboard-ex` 也带 prebuilds（N-API），`electron-builder install-app-deps`
+  在普通开发机上会重编一次，属正常流程。
+- Electron 45 的 npm 包改为**首次运行/构建时懒下载二进制**（`install-electron`），
+  `npm install` 不再自动下载 `dist`；国内环境可设置
+  `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后执行
+  `npx install-electron` 或直接启动应用触发下载。
+
+## 已适配的 Electron 45 行为变化（须知）
+
+- **屏幕采集**：`getUserMedia` 的 `chromeMediaSource: 'desktop'` 不再接受 WebContents
+  类型的 source id（会报 Invalid state）。抓取窗口/标签页需要改 `chromeMediaSource: 'tab'`
+  或主进程 `session.setDisplayMediaRequestHandler`。会议/屏幕共享相关代码在 vendored
+  音视频 SDK 内，需要真机回归。
+- **clipboard**：Electron 45 起 renderer 进程不再能访问 `clipboard` 模块，主进程
+  `clipboard` 读接口（`readImage` 等）已移除、`readText/writeText` 改为 Promise。
+  本仓库 renderer 已使用 `navigator.clipboard`；主进程仅 `FILE_PASTE` 里还有
+  `clipboard.readImage()`，而该分支在 `MessageInputView.vue` 中该路径被
+  `isElectron() && false` 关闭（死代码），运行时不会触发。若后续重新启用「粘贴剪贴板图片」，
+  需改用 `clipboard.read()`（async）。
+- **沙箱 preload**：Electron 45 移除了 sandboxed preload 里的 `events/timers/url` shim 与
+  `Buffer/setImmediate` 全局。本仓库主窗口与工作台 webview 均为
+  `nodeIntegration: true`（sandbox: false），不受影响。
+- **32 位平台**：Electron 45 不再发布 Windows ia32 / Linux armv7l 预编译产物，
+  `cross-package-win32`（ia32）在 45 上无法打包；如确有 32 位 Windows 需求需留在 Electron 22
+  或自行编译。macOS 最低支持提升到 13 (Ventura)。
+- **`window.open()` 子窗口**：无沙箱窗口弹出的子窗口默认进入独立沙箱进程；本仓库对外部链接
+  由 `setWindowOpenHandler` 直接 `deny` 后交给系统浏览器打开，不受影响。
+
+## 验证清单
+
+本机（macOS arm64、unsigned、无业务服务连通）已完成：
+
+- [x] `npm install`（含 overrides）依赖解析通过；`npx install-electron` 下载 Electron 45.3.4 二进制
+- [x] `electron-builder install-app-deps` 按 Electron 45.3.4 重编 `electron-clipboard-ex` 成功
+- [x] 主进程/渲染进程 webpack 5 编译通过（含 terser，无 webpack4/5 混用报错）
+- [x] `vue-cli-service electron:build`（`--dir --arm64`，unsigned）打包成功，产物可启动
+- [x] 主窗口加载 `app://./index.html`（CDP 实测 URL、`process.versions.electron=45.3.4`）
+- [x] Vue 挂载、登录页渲染完整；`app://` fetch 200、字体资源 200 且带
+      `Access-Control-Allow-Origin: *`
+- [x] 登录页 `.drag-area` 计算样式 `app-region: drag`、`z-index: 1`；普通元素为 `none`
+      （全局 no-drag 已移除，未污染继承）
+- [x] 渲染进程点击事件正常（CDP 点击「使用密码/验证码登录」后密码表单正确渲染）
+- [x] `file://` 协议正常（electron-screenshots 的 `file://.../electron.html` 页面成功加载）
+- [x] `local-resource://` 图片 `<img>` 加载正常、音频 `canplay/readyState=4/可 seek`、
+      fetch 200 + CORS 头
+- [x] 无业务服务连通时启动无 JS 崩溃（二维码登录失败属环境无法访问 app-server，
+      与升级无关）
+
+仍需在具备业务服务的环境/真机回归：
+
+- [ ] 登录、多账号切换、消息收发（含 line0/line2）、图片/文件/语音/视频消息
+- [ ] 会话列表置顶/免打扰、搜索、@提及、群操作、设置保存
+- [ ] 截图窗口交互、托盘/关闭行为、通知、自动更新
+- [ ] 开放平台工作台 webview（preload 桥接、新标签页、外链）
+- [ ] 屏幕共享/会议共享窗口（见上方已知问题）
+- [ ] `npm run package` 正式产物 + 签名/公证构建单独回归
+
+## 已知遗留 / 后续
+
+1. 屏幕共享的 `chromeMediaSource: 'desktop' → 'tab'` / `setDisplayMediaRequestHandler`
+   迁移需要真机回归后处理（代码在 vendored `avenginekit` 内）。
+2. `FILE_PASTE` 剪贴板读图逻辑（当前为死代码）在 Electron 46 之前需改为异步
+   `clipboard.read()`；Electron 45 已移除同步读图 API。
+3. Windows ia32 / Linux armv7l 打包目标需要与产品确认是否放弃。
