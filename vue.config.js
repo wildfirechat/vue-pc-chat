@@ -170,8 +170,26 @@ module.exports = {
                     // - node-screenshots-*：按平台/架构命名的预编译包，mac 上由系统 screencapture
                     //   兜底（见 background.js），不参与 lipo。
                     x64ArchFiles: "**/node_modules/{electron-clipboard-ex/prebuilds,node-screenshots-*}/**",
+                    // 签名加速（原因与实测见 docs/MAC_SIGNING.md）：
+                    // @electron/osx-sign 会把所有 isbinaryfile 判定为二进制的文件逐个 codesign，
+                    // 其中 669 个是 Chromium 的 .pak 语言包等纯数据，真正需要签名的 Mach-O 只有 ~35 个；
+                    // 而且每个文件默认都带 --timestamp，逐个走一次 Apple 时间戳服务，签名因此很慢。
+                    signIgnore: [
+                        // 纯数据 / 跨平台二进制：mac 上不需要签名（.dylib/.so/.node 和可执行文件不在其中，必须保留签名）
+                        ".*\\.(?:pak|bin|dat|wasm|trie|blob|rdb|a|lib|exe|dll|pdb|nib|png|jpe?g|gif|webp|avif|icns|woff2?|ttf|otf|eot|svgz?|pdf|zip|gz|br|map)$",
+                        // asar 是资源包，不是可执行代码
+                        ".*/Contents/Resources/app\\.asar$",
+                        // extraResources 里是图标、证书等数据
+                        ".*extraResources/.*",
+                        // electron-clipboard-ex 里给 Windows/Linux 的预编译产物，mac 上不会加载
+                        ".*node_modules/electron-clipboard-ex/prebuilds/(?:win32|linux)-.*"
+                    ],
                     entitlements: "build/mac/entitlements.mac.plist",
                     entitlementsInherit: "build/mac/entitlements.mac.plist",
+                    // 本地/内部分发构建默认不向 Apple 时间戳服务逐文件请求（--timestamp=none），
+                    // 这是签名慢的另一半原因；需要公证/Developer ID 正式分发时用
+                    // CSC_TIMESTAMP=required 打包，恢复逐文件 --timestamp。
+                    timestamp: process.env.CSC_TIMESTAMP === 'required' ? undefined : 'none',
                     target: [
                         {
                             target: 'default',
