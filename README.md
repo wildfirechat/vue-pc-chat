@@ -370,6 +370,15 @@ Chromium 通道里证书校验失败、又没有被内置证书接管时，每�
     签名阶段可降到十几秒。需要公证/Developer ID 正式分发时用 `CSC_TIMESTAMP=required npm run package`
     恢复时间戳，详见 [docs/MAC_SIGNING.md](docs/MAC_SIGNING.md)。
 
+28. 验证码登录的滑动验证滑块拖不动，反而把整个窗口拖走了（弹窗遮罩也点不动）
+
+    Electron 44+ 的 `app-region` 是「所有 drag 矩形并集 − 所有 no-drag 矩形」，**与 DOM 层级 /
+    z-index 无关**：登录页整块 `.login-container` 是 drag 容器，盖在它上面的全屏浮层如果不声明
+    `no-drag`，在浮层上按下鼠标就会被当成拖动整个窗口。
+    [src/style/global.css](src/style/global.css) 已对 `.slide-verify-overlay`、`.vm--overlay`
+    等全屏浮层根类统一加 `app-region: no-drag`；**新增全屏浮层时记得把根类名加进该列表**，
+    详见 [docs/ELECTRON_45_UPGRADE.md](docs/ELECTRON_45_UPGRADE.md) 第 3 节。
+
 ## 截图
 
 ![](http://static.wildfirechat.cn/pc-home.png)
