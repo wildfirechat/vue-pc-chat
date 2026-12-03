@@ -352,6 +352,15 @@ Chromium 通道里证书校验失败、又没有被内置证书接管时，每�
     //app.commandLine.appendSwitch('ignore-certificate-errors')
     ```
 
+26. macOS 打包（universal）失败，提示 `lipo: same architectures (arm64) found in ... electron-clipboard-ex/build/Release/bindings.node`
+
+    这是 `electron-clipboard-ex`（N-API 模块，自带 x64/arm64 预编译产物）在 universal 打包时，
+    主机架构的 `build/Release` 被同时打进 x64 和 arm64 两个包，合并时 lipo 失败。
+    `vue.config.js` 的 `builderOptions` 已处理（`npmRebuild: false` + 排除
+    `electron-clipboard-ex/build` + `mac.x64ArchFiles`），升级到 Electron 45 后请勿删除这些配置；
+    如果自己改过打包配置后又出现该错误，可对照
+    [docs/ELECTRON_45_UPGRADE.md](docs/ELECTRON_45_UPGRADE.md) 的「macOS universal 打包」一节排查。
+
 ## 截图
 
 ![](http://static.wildfirechat.cn/pc-home.png)

@@ -83,12 +83,52 @@ Chromium 156（Electron 44+）起 `app-region` 变为**继承属性**，且根�
   自带的 webpack 4 与根 webpack 5 混用导致
   `The 'compilation' argument must be an instance of Compilation`。
 - `marswrapper.node` 是 N-API 原生模块，无需按新 Electron 重编；
-  `electron-clipboard-ex` 也带 prebuilds（N-API），`electron-builder install-app-deps`
-  在普通开发机上会重编一次，属正常流程。
+  `electron-clipboard-ex` 也带 prebuilds（N-API）。打包阶段已关闭 native 重编
+  （`npmRebuild: false`），原因与 universal 合并的处理见下一节。
 - Electron 45 的 npm 包改为**首次运行/构建时懒下载二进制**（`install-electron`），
   `npm install` 不再自动下载 `dist`；国内环境可设置
   `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后执行
   `npx install-electron` 或直接启动应用触发下载。
+
+### 5. macOS universal 打包（lipo "same architectures" 失败）
+
+Electron 45 + electron-builder 26 下，默认的 macOS universal 打包（`npm run package`）
+会在合并 x64/arm64 两个包时失败：
+
+```
+lipo ... electron-clipboard-ex/build/Release/bindings.node ...
+lipo: same architectures (arm64) found in '...' and '...'
+```
+
+原因链：
+
+1. `electron-clipboard-ex` 是 N-API 模块，自带 `prebuilds/darwin-x64` 与
+   `prebuilds/darwin-arm64` 的预编译产物；
+2. `@electron/rebuild@4` 的 prebuildify 检测对 arm64 找的是 `node.napi.armv8.node`，
+   而该包实际文件名是 `node.napi.arm64` 目录下的 `node.napi.node`，导致 **arm64 阶段
+   误走 node-gyp 重编**，在 `build/Release/bindings.node` 生成主机架构（arm64）的二进制；
+3. electron-builder 的 universal 流程是「x64 打包 → arm64 打包 → 合并」，该
+   `build/Release` 会被同时打进两个包，`@electron/universal` 用 `lipo` 合并时两边都是
+   arm64，报 `same architectures`。
+
+修复（`vue.config.js` 的 `builderOptions`）：
+
+- `npmRebuild: false`：本项目没有必须按 Electron ABI 重编的 native npm 依赖
+  （`electron-clipboard-ex` 是 N-API，`marswrapper.node` 是外部拷入的 universal 二进制），
+  打包阶段不做 native 重编；
+- `files` 增加 `"!**/node_modules/electron-clipboard-ex/build/**"`：排除本地
+  `npm install`（postinstall 的 `install-app-deps`）可能留下的重编产物，运行时
+  `node-gyp-build` 会回退到 prebuilds，按架构各取所需；
+- `mac.x64ArchFiles` 覆盖 `electron-clipboard-ex/prebuilds` 与
+  `node-screenshots-*`：这些 Mach-O 文件在 x64/arm64 两个包里完全相同（同架构同 SHA），
+  声明后跳过 lipo，保留 x64 包里的对应文件（各自都是正确的单架构预编译产物）。
+
+已验证：`vue-cli-service electron:build --universal --dir` 成功；产物主程序与
+Electron Framework 均为 `x86_64 arm64`；arm64 启动冒烟通过；从产物中
+`require('electron-clipboard-ex')` 正常加载（使用 prebuilds）。
+
+> 注意：以后若引入必须按 Electron ABI 重编的 native 依赖，需要重新评估
+> `npmRebuild: false` 与 `x64ArchFiles` 配置。
 
 ## 已适配的 Electron 45 行为变化（须知）
 
@@ -119,6 +159,9 @@ Chromium 156（Electron 44+）起 `app-region` 变为**继承属性**，且根�
 - [x] `electron-builder install-app-deps` 按 Electron 45.3.4 重编 `electron-clipboard-ex` 成功
 - [x] 主进程/渲染进程 webpack 5 编译通过（含 terser，无 webpack4/5 混用报错）
 - [x] `vue-cli-service electron:build`（`--dir --arm64`，unsigned）打包成功，产物可启动
+- [x] macOS universal 打包（`--universal --dir`，unsigned）成功，主程序/Electron Framework
+      均为 `x86_64 arm64`；产物可从 `app.asar.unpacked` 正常加载 `electron-clipboard-ex`
+      （prebuilds），arm64 启动冒烟通过
 - [x] 主窗口加载 `app://./index.html`（CDP 实测 URL、`process.versions.electron=45.3.4`）
 - [x] Vue 挂载、登录页渲染完整；`app://` fetch 200、字体资源 200 且带
       `Access-Control-Allow-Origin: *`
