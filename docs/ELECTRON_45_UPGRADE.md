@@ -157,6 +157,9 @@ Electron Framework 均为 `x86_64 arm64`；arm64 启动冒烟通过；从产物�
 
 - [x] `npm install`（含 overrides）依赖解析通过；`npx install-electron` 下载 Electron 45.3.4 二进制
 - [x] `electron-builder install-app-deps` 按 Electron 45.3.4 重编 `electron-clipboard-ex` 成功
+- [x] mac 签名优化：产物 730 个“二进制”文件过滤到 35 个，`--timestamp=none` 下
+      直接调用 `@electron/osx-sign` 签名 universal 包耗时 **3.8s**，`codesign --verify
+      --deep --strict` 通过（详见 [MAC_SIGNING.md](MAC_SIGNING.md)）
 - [x] 主进程/渲染进程 webpack 5 编译通过（含 terser，无 webpack4/5 混用报错）
 - [x] `vue-cli-service electron:build`（`--dir --arm64`，unsigned）打包成功，产物可启动
 - [x] macOS universal 打包（`--universal --dir`，unsigned）成功，主程序/Electron Framework

@@ -361,6 +361,15 @@ Chromium 通道里证书校验失败、又没有被内置证书接管时，每�
     如果自己改过打包配置后又出现该错误，可对照
     [docs/ELECTRON_45_UPGRADE.md](docs/ELECTRON_45_UPGRADE.md) 的「macOS universal 打包」一节排查。
 
+27. macOS 打包签名（signing）特别慢，一直停在 `signing file=... 野火IM.app`
+
+    `@electron/osx-sign` 会把所有 `isbinaryfile` 判定为二进制的文件逐个 codesign，其中大量是
+    Chromium `.pak` 语言包、图片、`bin/dat` 数据（本项目产物 730 个里只有 35 个是真 Mach-O），
+    而且每个文件默认都带 `--timestamp` 走一次 Apple 时间戳网络请求。
+    `vue.config.js` 已配置 `mac.signIgnore`（730 → 35 个文件）和默认 `timestamp: 'none'`，
+    签名阶段可降到十几秒。需要公证/Developer ID 正式分发时用 `CSC_TIMESTAMP=required npm run package`
+    恢复时间戳，详见 [docs/MAC_SIGNING.md](docs/MAC_SIGNING.md)。
+
 ## 截图
 
 ![](http://static.wildfirechat.cn/pc-home.png)
