@@ -36,30 +36,35 @@
 
 #### mac系统
 
-1. 最新版本的Xcode
-2. nodejs v18.19.0
-3. npm v10.2.3
-4. python 2.7.x
-5. git
-6. npm install -g node-gyp@8.3.0
+1. macOS 13 (Ventura) 及以上（Electron 45 运行要求）
+2. 最新版本的Xcode（含命令行工具）
+3. nodejs v22.23.3（Electron 45 要求 Node `>=22.12`；仓库 `.nvmrc` 已固定该版本，`nvm use` 即可）
+4. npm v10.9.9（随 Node 22.23.3 自带）
+5. python 3.x（node-gyp 12 已不支持 python 2）
+6. git
+
+> 不需要再全局安装 `node-gyp@8.3.0`：项目依赖里已带 node-gyp 12（由 `electron-builder` /
+> `@electron/rebuild` 使用），全局旧版本反而可能造成冲突。
 
 #### windows系统
 
-1. nodejs v18.19.0
-2. python 2.7.x
+1. nodejs v22.23.3（Electron 45 要求 Node `>=22.12`）
+2. python 3.x（node-gyp 12 已不支持 python 2）
 3. git
-4. npm 6.14.15
-5. npm install --global --vs2019 --production windows-build-tools
+4. npm v10.9.9（随 Node 22.23.3 自带）
+5. 安装 Visual Studio 2022 Build Tools，并勾选「使用 C++ 的桌面开发」工作负荷
+   > 参考[手动安装 C++ 构建工具](./tools/readme.md)进行安装
+   > 
    > 本步安装windows开发环境的安装内容较多，如果网络情况不好可能需要等较长时间，选择早上网络较好时安装是个好的选择
    > 
-   > 或参考[手动安装 windows-build-tools](./tools/readme.md)进行安装
-6. npm install -g node-gyp@8.3.0
+   > 不需要再全局安装 `node-gyp@8.3.0`，项目依赖里已带 node-gyp 12
+6. Electron 45 只支持 64 位 Windows 10 及以上，不再支持 Windows 7/8 与 32 位（ia32）系统
 
 
 #### linux系统
 
-1. nodejs v18.19.0
-2. python2.7.x
+1. nodejs v22.23.3（Electron 45 要求 Node `>=22.12`）
+2. python 3.x（node-gyp 12 已不支持 python 2）
 3. git
 4. binutils
    > 未安装binutils，会导致打包失败，提示：need executable ar to convert dir to deb
@@ -77,6 +82,9 @@
    registry=https://registry.npmmirror.com/
    ```
 3. `npm install`或`npm ci`
+   > Electron 45 的 npm 包不再在 `npm install` 阶段自动下载二进制，首次 `npm run dev` /
+   > `npm run package` 时才下载；国内环境先按第 2 步配置镜像，也可手动执行
+   > `npx install-electron` 提前下载。
 4. ```npm run dev```
 
 注意避免使用```cnpm```，我们使用```cnpm```出现过一些奇怪问题的情况。如果您使用```cnpm```当遇到问题时请切换到```npm```试一下。另外代码路径中，不能有中文或者有空格，否则可能开发和打包过程中可能有问题。
@@ -110,6 +118,12 @@ npm run package
 3. 阅读```.github/workflows/github-actions-package.yml```里面的注释，并根据实际情况修改，比如是否打包Linux版本等
 4. 浏览器访问 GitHub fork后的仓库， actions -> 打包 vue-pc-chat -> run workflow -> 选择分支等 -> Run workflow，具体可以参考[这儿](https://docs.github.com/en/actions/managing-workflow-runs/manually-running-a-workflow)
 
+> **注意**：当前 workflow 仍是按 Electron 22 配置的（`macos-11` runner、Node 14.18.x、
+> 全局 `node-gyp@8`），升级到 Electron 45 后无法直接使用。需要先把它改成
+> macOS 14 runner + Node 22（`actions/setup-node@v4` / `actions/upload-artifact@v4`），
+> 并去掉 Electron 45 已不支持的 `cross-package-win32` 步骤，详见
+> [docs/ELECTRON_45_UPGRADE.md](docs/ELECTRON_45_UPGRADE.md) 的「已知遗留」。
+
 ## 交叉打包
 
 打包为其它平台架构软件
@@ -121,9 +135,6 @@ npm run package
 #打包windows系统amd64架构
 npm run cross-package-win
 
-#打包windows系统x86架构
-npm run cross-package-win32
-
 #打包linux系统amd64架构
 npm run cross-package-linux
 
@@ -131,6 +142,9 @@ npm run cross-package-linux
 npm run cross-package-linux-arm64
 
 ```
+
+> Electron 45 不再发布 Windows 32 位（ia32）预编译产物，`npm run cross-package-win32`
+> 在 45 上无法打包；如仍有 32 位 Windows 需求，请使用 Electron 22 的旧版本分支。
 
 ## 自动升级
 
@@ -140,8 +154,16 @@ npm run cross-package-linux-arm64
 
 ## Electron版本
 
-1. 目前`master`分支默认使用的 Electron 版本是`22.3.27`，`22.3.27`是最后一个支持`Windows 7`的版本，如果不需要支持`Windows 7`，可自行升级到更新的 Electron 版本
-2. Electron 22.3.27 在 macOS 26 上可能有性能问题，可以自行升级，具体请参考：https://github.com/electron/electron/issues/48311
+1. 当前分支已升级到 Electron `45.3.4`（Chromium 156.0.8078.100 / 内置 Node 24.22.3 /
+   ABI 150），配套 electron-builder `26.18.0`；升级改动、验证记录和遗留项见
+   [docs/ELECTRON_45_UPGRADE.md](docs/ELECTRON_45_UPGRADE.md)。
+2. 构建用的 Node 和 Electron 内置的 Node 是两套：构建/打包要求 Node `>=22.12`
+   （仓库 `.nvmrc` 固定 `22.23.3`），Electron 45 运行时内置 Node 24.22.3。
+3. Electron 45 只提供 64 位产物：不再发布 Windows 32 位（ia32）与 Linux armv7l 预编译包；
+   运行时要求 Windows 10+、macOS 13+（Ventura+）。
+4. 历史上 Electron `22.3.27` 是最后一个支持 Windows 7 的版本（也是在 macOS 26 上可能有
+   性能问题的版本，见 https://github.com/electron/electron/issues/48311 ）；如需继续支持
+   Windows 7，请使用未升级的旧版本分支。
 
 ## 音视频
 
@@ -279,9 +301,14 @@ Chromium 通道里证书校验失败、又没有被内置证书接管时，每�
 
     请常见问题11
 
-13. 一直提示：`Electron failed to install correctly, please delete node_modules/electron and try installing again`。见上面 使用国内Electron镜像 问题。
+13. 一直提示：`Electron failed to install correctly, please delete node_modules/electron and try installing again`
+    Electron 45 起 Electron 二进制改为懒下载（`npm install` 不再自动下载），出现这个提示基本是
+    下载失败：先按上面「开发」第 2 步配置 Electron 镜像（`ELECTRON_MIRROR` /
+    `npm config set electron_mirror https://npmmirror.com/mirrors/electron/`），再执行
+    `npx install-electron` 重新下载；仍失败时删除 `node_modules/electron` 后重试。
 
-14. windows 7 无法正常启动，显示黑屏或白屏
+14. windows 7 无法正常启动，显示黑屏或白屏（仅适用于 Electron 22 及更早版本；Electron 45
+    已不支持 Windows 7，运行要求 Windows 10 及以上）
     1. ```background.js``` 里面找到下面代码，并取消```//app.disableHardwareAcceleration();```前面的注释
     ```
        // pls refer to: https://blog.csdn.net/youyudexiaowangzi/article/details/118676790
