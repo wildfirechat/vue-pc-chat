@@ -1239,6 +1239,9 @@ export default {
 
 <style lang="css" scoped>
 .conversation-empty-container {
+    /* 未选中会话时的空状态整块区域可拖拽窗口（没有可点击的子元素）。 */
+    -webkit-app-region: drag;
+    app-region: drag;
     height: 100%;
     width: 100%;
     display: flex;
@@ -1370,6 +1373,16 @@ export default {
     align-items: center;
     background-color: var(--border-subtle);
     border-bottom: 1px solid var(--border-primary);
+    /* 会话顶部标题栏整体可拖拽窗口；可点击的标题/按钮显式 no-drag。 */
+    -webkit-app-region: drag;
+    app-region: drag;
+}
+
+.conversation-container header h1,
+.conversation-container header .user-online-status,
+.conversation-container header .i-button-wrapper {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
 }
 
 .conversation-action-container {

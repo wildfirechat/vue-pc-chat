@@ -579,6 +579,13 @@ export default {
     -webkit-app-region: drag;
 }
 
+/* app-region 是继承属性：侧边栏整体 drag 后，按钮包装层要显式 no-drag 才能点击
+   （Electron 44+ 的 app-region 级联行为变化，见 global.css 注释）。 */
+.menu-container .i-button-wrapper {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
 .avatar {
     background-color: var(--text-secondary);
     display: block;

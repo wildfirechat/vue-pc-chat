@@ -698,7 +698,9 @@ export default {
     justify-content: center;
     align-items: center;
     font-size: var(--font-size-base);
+    /* 登录页整块 .login-container 是 drag 容器，子元素会继承 drag，可点击元素必须 no-drag */
     -webkit-app-region: no-drag;
+    app-region: no-drag;
 }
 
 .qr-container img {
@@ -709,6 +711,7 @@ export default {
     -webkit-user-drag: none;
     user-select: none;
     -webkit-app-region: no-drag;
+    app-region: no-drag;
 }
 
 .qr-container .loading {
@@ -788,6 +791,7 @@ export default {
     height: 36px;
     background: var(--background-primary);
     -webkit-app-region: drag;
+    app-region: drag;
 }
 
 .switch-login-type-container {
@@ -874,6 +878,9 @@ input::-webkit-inner-spin-button {
     font-size: var(--font-size-xs);
     color: var(--border-active);
     margin-top: 8px;
+    /* 「使用密码/验证码登录」「注册」等文字的点击区：不能从 .login-container 继承 drag */
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
 }
 
 .logo {
@@ -890,6 +897,9 @@ input::-webkit-inner-spin-button {
     align-self: flex-start;
     font-size: var(--font-size-xs);
     color: lightcoral;
+    /* 开发模式的「诊断」可点击，不能从 .login-container 继承 drag */
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
 }
 
 .diagnose-overlay {

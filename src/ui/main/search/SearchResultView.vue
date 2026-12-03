@@ -661,6 +661,10 @@ export default {
 .search-result-floating {
     position: fixed;
     z-index: 9999;
+    /* 搜索结果浮层挂在 .search-input-container（app-region: drag）下面，Electron 44+
+       app-region 按继承级联，浮层会继承 drag 导致结果项点不动；浮层自身显式 no-drag。 */
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
     overflow: auto;
     border-radius: var(--radius-lg);
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18), 0 2px 10px rgba(0, 0, 0, 0.08);

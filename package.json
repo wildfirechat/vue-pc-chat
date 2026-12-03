@@ -96,13 +96,15 @@
     "cpy-cli": "^3.1.1",
     "cross-env": "^10.1.0",
     "del-cli": "^3.0.1",
-    "electron": "^22.3.27",
+    "electron": "^45.3.4",
+    "electron-builder": "^26.18.0",
     "electron-devtools-installer": "^3.1.0",
     "md5-file": "^5.0.0",
     "native-ext-loader": "^2.3.0",
     "sass": "^1.71.1",
     "sass-loader": "^14.1.1",
-    "shelljs": "^0.8.4"
+    "shelljs": "^0.8.4",
+    "terser-webpack-plugin": "^5.3.10"
   },
   "eslintConfig": {
     "root": true,
@@ -115,6 +117,9 @@
     "rules": {}
   },
   "overrides": {
-    "webpack": "5.91.0"
+    "electron-builder": "^26.18.0",
+    "webpack": "5.91.0",
+    "terser-webpack-plugin": "^5.3.10",
+    "@achrinza/node-ipc": "^9.2.10"
   }
 }

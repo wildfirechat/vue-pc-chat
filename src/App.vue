@@ -126,6 +126,12 @@ export default {
             root.style.setProperty('--composite-message-page-height', '100vh');
         }
 
+        // Electron 44+（Chromium 156）的 app-region 级联变化后，全宽拖拽区在
+        // Windows/Linux 会盖住右上角自绘窗口按钮，需要按平台区分拖拽区，见 global.css。
+        if (isElectron()) {
+            root.setAttribute('data-platform', String(process.platform || ''));
+        }
+
         if (this.sharedMiscState.isElectronWindowsOrLinux) {
             root.style.setProperty('--main-border-radius', '0px')
             root.style.setProperty('--home-menu-padding-top', '0px')
