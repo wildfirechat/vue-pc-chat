@@ -83,6 +83,18 @@ Chromium 156（Electron 44+）起 `app-region` 变为**继承属性**，且根�
 - `src/App.vue`：Electron 下给 `<html>` 设置 `data-platform`，供上面的平台区分规则使用。
 - `src/ui/main/search/SearchResultView.vue`：搜索结果浮层挂在拖拽容器（搜索框）下面，
   显式 no-drag，避免继承 drag 后搜索结果点不动（这是本次升级额外发现的点）。
+- `src/style/global.css`（全屏浮层统一 no-drag）：Electron 44+ 的 app-region 是
+  「所有 drag 矩形并集 − 所有 no-drag 矩形」，**与 DOM 层级/z-index 无关**。任何盖在
+  拖拽区上的全屏浮层/弹窗遮罩，如果根节点不声明 no-drag，在浮层上按下鼠标会被当成
+  拖动整个窗口（典型问题：验证码登录的滑动验证**滑块拖不动、反而把窗口拖走**；
+  弹窗遮罩点击关闭失效）。已在 global.css 里对 `.slide-verify-overlay`、`.vm--overlay`、
+  `.large-text-overlay`、`.dialog-overlay`、`.sub-window-mask`、`.lock-screen-container`、
+  `.cool-lightbox` 等根类统一声明 no-drag；**新增全屏浮层时要把根类名加进该列表**，
+  否则在登录页（整块 `.login-container` 是 drag 容器）上会重现该问题。
+
+  验证方式：用 `ELECTRON_DEBUG_DRAGGABLE_REGIONS=1`（仅 `app.isPackaged=false` 生效）
+  启动源码版应用，日志的 `hit-test region ... rect(s)` 显示登录页 10 rect(s)；
+  滑动验证弹层打开后应变为 0 rect(s)（否则就是整个窗口都可拖拽）。
 
 ### 4. 构建链
 
@@ -180,6 +192,9 @@ Electron Framework 均为 `x86_64 arm64`；arm64 启动冒烟通过；从产物�
       `Access-Control-Allow-Origin: *`
 - [x] 登录页 `.drag-area` 计算样式 `app-region: drag`、`z-index: 1`；普通元素为 `none`
       （全局 no-drag 已移除，未污染继承）
+- [x] 拖拽区实测（`ELECTRON_DEBUG_DRAGGABLE_REGIONS=1`）：登录页 `10 rect(s)`；
+      滑动验证弹层（`.slide-verify-overlay`）打开后 `0 rect(s)`，此时在滑块上
+      mousedown/mousemove 能正常拖动滑块（不会被当成拖动窗口）
 - [x] 渲染进程点击事件正常（CDP 点击「使用密码/验证码登录」后密码表单正确渲染）
 - [x] `file://` 协议正常（electron-screenshots 的 `file://.../electron.html` 页面成功加载）
 - [x] `local-resource://` 图片 `<img>` 加载正常、音频 `canplay/readyState=4/可 seek`、

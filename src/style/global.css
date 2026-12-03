@@ -592,3 +592,25 @@ html[data-platform="linux"] .conversation-empty-container {
     app-region: no-drag;
 }
 
+/* 全屏浮层/弹窗遮罩：根节点必须显式 no-drag。
+   Electron 44+ 的 app-region 是「所有 drag 矩形并集 - 所有 no-drag 矩形」，与 DOM 层级 /
+   z-index 无关（可用 ELECTRON_DEBUG_DRAGGABLE_REGIONS 观察 "hit-test region ... rect(s)"）。
+   登录页整块 .login-container 是 drag 容器，其它页面也有侧边栏/标题栏等 drag 区域：
+   盖在上面的全屏浮层如果不声明 no-drag，在浮层上按下鼠标会被当成拖动整个窗口
+   （典型问题：滑动验证的滑块拖不动、反而把窗口拖走；弹窗遮罩点击关闭失效）。
+   新增全屏浮层时把根类名加到这里，或在组件自己样式里声明 no-drag。 */
+.slide-verify-overlay,
+.diagnose-overlay,
+.large-text-overlay,
+.backup-progress-modal,
+.hangup-menu-overlay,
+.menu-mask,
+.sub-window-mask,
+.dialog-overlay,
+.lock-screen-container,
+.cool-lightbox,
+.vm--overlay {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
