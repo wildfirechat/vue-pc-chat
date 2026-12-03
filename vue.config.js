@@ -121,12 +121,21 @@ module.exports = {
                 // 修改appId是，需要同时修改backgroud.js里面设置的appUserModelId，设置见：app.setAppUserModelId(xxx)
                 appId: pkg.appId,
                 compression: 'normal',
+                // 本项目没有需要按 Electron ABI 重编的 native npm 依赖：
+                // electron-clipboard-ex 是 N-API，并自带 darwin-x64/darwin-arm64 的 prebuilds，
+                // 运行时由 node-gyp-build 按架构选择。若交给 @electron/rebuild 重编，它在
+                // universal 打包的两个 arch 阶段里会产生主机架构(arm64)的 build/Release，
+                // 被同时打进 x64/arm64 两个包，最后 lipo 合并报 "same architectures (arm64)"。
+                npmRebuild: false,
                 // macOS 下给主程序和 Helper 换专属的 Mach-O UUID，否则「本地网络」权限会和其他同版本 Electron App 混淆，原因见脚本注释
                 afterPack: './scripts/mac-unique-uuid.js',
                 artifactName: '${productName}-${version}-${os}-${arch}.${ext}',
                 files: [
                     "**/*",
-                    "!**/*.js.map"
+                    "!**/*.js.map",
+                    // 排除本地可能残留的重编产物（npm install 的 postinstall 会跑 install-app-deps）：
+                    // 运行时 node-gyp-build 在没有 build/Release 时会回退到 prebuilds，双架构各自正确。
+                    "!**/node_modules/electron-clipboard-ex/build/**"
                 ],
                 protocols: {
                     name: "wf-deep-linking",
@@ -153,6 +162,14 @@ module.exports = {
                     ],
                     hardenedRuntime: true,
                     gatekeeperAssess: false,
+                    // universal 合并由 @electron/universal 逐文件 lipo：x64 包和 arm64 包里
+                    // 内容完全相同（同架构、同 SHA）的 Mach-O 文件会被认为“重复架构”而失败。
+                    // 这里声明的文件跳过 lipo，保留 x64 包里的那一份：
+                    // - electron-clipboard-ex/prebuilds：每个文件是某个架构的 N-API 预编译产物，
+                    //   两个包里都有一整套（darwin-x64 + darwin-arm64），运行时按架构各取所需；
+                    // - node-screenshots-*：按平台/架构命名的预编译包，mac 上由系统 screencapture
+                    //   兜底（见 background.js），不参与 lipo。
+                    x64ArchFiles: "**/node_modules/{electron-clipboard-ex/prebuilds,node-screenshots-*}/**",
                     entitlements: "build/mac/entitlements.mac.plist",
                     entitlementsInherit: "build/mac/entitlements.mac.plist",
                     target: [
