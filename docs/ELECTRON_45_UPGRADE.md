@@ -8,11 +8,23 @@
 
 | 项 | 版本 |
 |---|---|
-| Electron | 45.3.4（Chromium 156 / Node 24） |
+| Electron | 45.3.4（Chromium 156.0.8078.100 / Node 24.22.3 / V8 15.6 / ABI 150） |
 | electron-builder | 26.18.0 |
-| 开发/构建 Node | 22.23.3（electron@45 的 engines 要求 `>=22.12`，无需升级） |
+| 开发/编译/打包 Node（`nvm use`） | 22.23.3（最低 `>=22.12`，见下） |
 | 构建 webpack | 5.91.0（与 vue-cli 插件统一），terser-webpack-plugin 5.6.1 |
 | @achrinza/node-ipc | 9.2.10（override，避免 Node 22 下 EBADENGINE 警告） |
+
+### 构建 Node 与 Electron 运行时 Node 是两回事
+
+- **编译/打包用哪个 Node**：`22.23.3`（本仓库 `.nvmrc` 已从过时的 `18` 更新为 `22.23.3`）。
+  硬性下限来自 `electron@45` / `@electron/rebuild@4` 的 `engines: >=22.12.0` 和
+  `node-gyp@12`（`^20.17.0 || >=22.9.0`）；Node 18 会在这个组合下失败。Node 24
+  也满足 engines，但参考分支和本次验证都是用 Node 22.23.3，建议保持一致。
+- **Electron 45 内置的 Node（主进程运行时代码用）**：Node 24.22.3、ABI 150。
+  主进程/原生模块的代码与 ABI 以它为准，与编译时用的 Node 版本无关。
+- 原生模块（`electron-clipboard-ex`）由 `electron-builder install-app-deps` 按
+  Electron 45 的头文件重编，用的是「编译 Node + Electron 的 ABI」，不是编译 Node 的 ABI；
+  `marswrapper.node` 是 N-API，无需按新 Electron 重编。
 
 ## 代码迁移
 
@@ -135,3 +147,9 @@ Chromium 156（Electron 44+）起 `app-region` 变为**继承属性**，且根�
 2. `FILE_PASTE` 剪贴板读图逻辑（当前为死代码）在 Electron 46 之前需改为异步
    `clipboard.read()`；Electron 45 已移除同步读图 API。
 3. Windows ia32 / Linux armv7l 打包目标需要与产品确认是否放弃。
+4. `.github/workflows/github-actions-package.yml` 仍是 `macos-11` runner + Node 14.18.x
+   + `npm install node-gyp@8`，无法构建 Electron 45（runner 已下线、Node 低于
+   engines 下限、lockfile v3 也不被 npm 6 支持）。CI 打包需要单独升级：
+   runner 改 `macos-14`（或更新的 macOS）、Node 22、`actions/setup-node@v4` /
+   `actions/upload-artifact@v4`，去掉 node-gyp 覆盖，并移除 Electron 45 已不支持的
+   `cross-package-win32`（ia32）步骤。
