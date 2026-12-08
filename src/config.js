@@ -152,6 +152,10 @@ export default class Config {
     // ICE_SERVERS 是数组数据，可以同时配置多个主备 turn 地址，不需要按双网动态选择
     static ICE_SERVERS = [['turn:172.20.146.198:3478', 'wfav', 'WfAv2026!turn']];
 
+    // 音视频高级版：强制走 TURN 中继（janus 部署在内网，客户端不直连 janus 的 UDP 端口）。
+    // 引擎读取 Config.FORCE_RELAY，为 true 时把 RTCPeerConnection 的 iceTransportPolicy 设为 "relay"。
+    static FORCE_RELAY = true;
+
     static LANGUAGE = 'zh_CN';
 
     static SDK_PLATFORM_WINDOWS = 3;
